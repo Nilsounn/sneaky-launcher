@@ -211,12 +211,23 @@ function findJava(n = 21) {
   }
   return null;
 }
+// Adoptium en premier ; s'il refuse (ex. HTTP 403), on passe au build OpenJDK de Microsoft.
+async function downloadJava(n, zip) {
+  const sources = [`https://api.adoptium.net/v3/binary/latest/${n}/ga/windows/x64/jre/hotspot/normal/eclipse`];
+  if ([11, 17, 21, 25].includes(n)) sources.push(`https://aka.ms/download-jdk/microsoft-jdk-${n}-windows-x64.zip`);
+  let last;
+  for (const url of sources) {
+    try { return await download(url, zip, 'Java ' + n); }
+    catch (e) { last = e; slog(`Source Java indisponible (${e.message})`); }
+  }
+  throw last;
+}
 async function ensureJava(n = 21) {
   let j = findJava(n);
   if (j) return j;
   slog(`Téléchargement de Java ${n} (une seule fois)…`);
   const zip = path.join(DATA, 'tmp', `jre${n}.zip`);
-  await download(`https://api.adoptium.net/v3/binary/latest/${n}/ga/windows/x64/jre/hotspot/normal/eclipse`, zip, 'Java ' + n);
+  await downloadJava(n, zip);
   await extract(zip, { dir: n === 21 ? RUNTIME : path.join(RUNTIME, 'j' + n) });
   fs.rmSync(path.dirname(zip), { recursive: true, force: true });
   j = findJava(n);
@@ -359,6 +370,12 @@ ipcMain.handle('server:status', async () => {
   const l = await liveStats();                                           // d'abord : met à jour l'IP à pinguer
   const ip = cfg().statusIp, s = await serverStatus.status(ip).catch(() => ({ online: false }));
   return s.online ? { ...s, ip, live: l } : { ...s, ip };
+});
+ipcMain.handle('server:stats', async () => {
+  try {
+    const r = await fetch(cfg().manifestUrl.replace(/manifest\.json.*$/, 'stats.json'), { signal: AbortSignal.timeout(6000) });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
 });
 ipcMain.on('discord', () => shell.openExternal(cfg().discord || DISCORD_URL));
 ipcMain.on('copy-ip', () => clipboard.writeText(String(cfg().statusIp)));

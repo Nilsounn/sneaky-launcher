@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('sneaky', {
   packRefresh: () => ipcRenderer.invoke('pack:refresh'),
   setAutostart: inv('settings:autostart'),
   serverStatus: () => ipcRenderer.invoke('server:status'),
+  serverStats: () => ipcRenderer.invoke('server:stats'),
   discord: () => ipcRenderer.send('discord'),
   copyIp: () => ipcRenderer.send('copy-ip'),
   authMs: inv('auth:ms'), authOffline: inv('auth:offline'), authLogout: inv('auth:logout'), authUuid: inv('auth:uuid'),
